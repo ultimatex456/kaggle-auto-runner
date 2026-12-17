@@ -13,6 +13,10 @@ jobs:
   push-to-kaggle:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      KERNEL_NAME: ${{ secrets.KERNEL_NAME }}
 
     steps:
       - uses: actions/checkout@v4
@@ -24,21 +28,19 @@ jobs:
       - name: Install Dependencies
         run: pip install -r requirements.txt
 
-      - name: Verify Kaggle Works
-        run: python -c "from kaggle.api.kaggle_api_extended import KaggleApi; print('OK')"
-
       - name: Setup Kaggle Auth
         run: |
           mkdir -p ~/.kaggle
           python3 -c "
           import json, os
-          with open(os.path.expanduser('~/.kaggle/kaggle.json'), 'w') as f:
-              json.dump({'username': os.environ['U'], 'key': os.environ['K']}, f)
-          os.chmod(os.path.expanduser('~/.kaggle/kaggle.json'), 0o600)
+          p = os.path.expanduser('~/.kaggle/kaggle.json')
+          with open(p, 'w') as f:
+              json.dump({'username': os.environ['KAGGLE_USERNAME'], 'key': os.environ['KAGGLE_KEY']}, f)
+          os.chmod(p, 0o600)
           "
-        env:
-          U: ${{ secrets.KAGGLE_USERNAME }}
-          K: ${{ secrets.KAGGLE_KEY }}
+
+      - name: Verify Kaggle Works
+        run: python -c "from kaggle.api.kaggle_api_extended import KaggleApi; print('OK')"
 
       - name: Update Kernel Metadata
         run: |
@@ -46,13 +48,10 @@ jobs:
           import json, os
           with open('kernel/kernel-metadata.json') as f:
               m = json.load(f)
-          m['id'] = os.environ['U'] + '/' + os.environ['N']
+          m['id'] = os.environ['KAGGLE_USERNAME'] + '/' + os.environ['KERNEL_NAME']
           with open('kernel/kernel-metadata.json', 'w') as f:
               json.dump(m, f, indent=2)
           "
-        env:
-          U: ${{ secrets.KAGGLE_USERNAME }}
-          N: ${{ secrets.KERNEL_NAME }}
 
       - name: Push Kernel
         run: kaggle kernels push -p ./kernel
@@ -60,4 +59,4 @@ jobs:
       - name: Check Status
         run: |
           sleep 15
-          kaggle kernels status ${{ secrets.KAGGLE_USERNAME }}/${{ secrets.KERNEL_NAME }}
+          kaggle kernels status "$KAGGLE_USERNAME/$KERNEL_NAME"
